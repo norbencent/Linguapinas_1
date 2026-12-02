@@ -158,6 +158,7 @@ static func show_panel(parent: Control, texts: Array, language_code: String, reg
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	card.add_child(scroll)
+	TouchScroll.attach(scroll)
 	var v := UI.vbox(10)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(v)

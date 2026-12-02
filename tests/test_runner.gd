@@ -270,6 +270,49 @@ func _test_back_navigation() -> void:
 	check(not map._preview.visible, "preview hides after hover ends")
 
 
+func _swipe_mouse(from: Vector2, to: Vector2) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = from
+	e.global_position = from
+	get_viewport().push_input(e, true)
+	await _frames(1)
+	for i in 10:
+		var m := InputEventMouseMotion.new()
+		m.button_mask = MOUSE_BUTTON_MASK_LEFT
+		m.position = from.lerp(to, (i + 1) / 10.0)
+		m.global_position = m.position
+		get_viewport().push_input(m, true)
+		await _frames(1)
+	var r := InputEventMouseButton.new()
+	r.button_index = MOUSE_BUTTON_LEFT
+	r.pressed = false
+	r.position = to
+	r.global_position = to
+	get_viewport().push_input(r, true)
+	await _frames(2)
+
+
+func _swipe_touch(from: Vector2, to: Vector2) -> void:
+	var t := InputEventScreenTouch.new()
+	t.pressed = true
+	t.position = from
+	get_viewport().push_input(t, true)
+	await _frames(1)
+	for i in 10:
+		var d := InputEventScreenDrag.new()
+		d.position = from.lerp(to, (i + 1) / 10.0)
+		d.relative = (to - from) / 10.0
+		get_viewport().push_input(d, true)
+		await _frames(1)
+	var u := InputEventScreenTouch.new()
+	u.pressed = false
+	u.position = to
+	get_viewport().push_input(u, true)
+	await _frames(2)
+
+
 ## Clicks a control like a player would (mouse press + release at its centre).
 func _click(c: Control) -> void:
 	# Scroll the control into view first, like a player would.
@@ -646,6 +689,49 @@ func _test_new_screens() -> void:
 	await _click(buy)
 	await _frames(3)
 	check(DB.get_unlocked_culture(uid).size() == before + 1, "gallery unlock buys an item")
+	# Phone scrolling: a swipe anywhere (even starting on a button) scrolls the
+	# list and never presses the button; the ▲ / ▼ arrows glide too.
+	Game.region_code = "luzon"
+	Game.goto("gallery")
+	await _frames(4)
+	var gs := get_tree().current_scene
+	var psc: ScrollContainer = gs.find_child("PageScroll", true, false)
+	check(psc != null and psc.get_children(true).any(func(c): return c is TouchScroll), "gallery list scrolls by touch")
+	var ubtn: Control = null
+	for b in gs.find_children("unlock", "Button", true, false):
+		if psc.get_global_rect().encloses(b.get_global_rect()):
+			ubtn = b
+			break
+	var unlocked_before := DB.get_unlocked_culture(uid).size()
+	var crystals_before: int = DB.get_rewards(uid).phrase_crystal
+	if ubtn:
+		var p0 := ubtn.get_global_rect().get_center()
+		await _swipe_mouse(p0, p0 - Vector2(0, 300))
+		check(psc.scroll_vertical >= 250, "mouse swipe on a button scrolls the gallery (%d)" % psc.scroll_vertical)
+		check(DB.get_unlocked_culture(uid).size() == unlocked_before and DB.get_rewards(uid).phrase_crystal == crystals_before
+			and gs.find_child("ResourcePopup", true, false) == null, "a swipe never presses the button under the finger")
+	var top: int = psc.scroll_vertical
+	var mid := psc.get_global_rect().get_center()
+	await _swipe_touch(mid, mid - Vector2(0, 260))
+	check(psc.scroll_vertical >= top + 200, "finger swipe scrolls the gallery")
+	await _swipe_touch(mid, mid + Vector2(0, 400))
+	await get_tree().create_timer(0.6).timeout
+	check(psc.scroll_vertical < top + 200, "swiping down scrolls back up")
+	var at := psc.scroll_vertical
+	await _click(gs.find_child("scroll_down", true, false))
+	await get_tree().create_timer(0.5).timeout
+	check(psc.scroll_vertical > at + 100, "the ▼ button scrolls down")
+	at = psc.scroll_vertical
+	await _click(gs.find_child("scroll_up", true, false))
+	await get_tree().create_timer(0.5).timeout
+	check(psc.scroll_vertical < at, "the ▲ button scrolls up")
+	# A short tap still presses buttons inside the list.
+	psc.scroll_vertical = 0
+	await _frames(2)
+	await _click(gs.find_child("photo_credits", true, false) if gs.find_child("photo_credits", true, false) else gs.find_children("*", "Button", true, false).filter(
+		func(b): return b.text == "Visayas")[0])
+	await _frames(3)
+	check(_scene_is("gallery"), "a tap still works inside the scrolling list")
 
 
 func _tutorial_button(name: String) -> Control:

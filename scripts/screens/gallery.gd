@@ -13,6 +13,7 @@ func _ready() -> void:
 	var uid := Game.user_id()
 	DB.sync_culture(uid)
 	var content := UI.page(self, UI.t("gallery"), Game.BACK)
+	UI.add_scroll_arrows(content)
 	var intro := UI.panel(Color("fff2c2"), UI.GOLD)
 	var iv := UI.vbox(6)
 	intro.add_child(iv)

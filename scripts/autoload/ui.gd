@@ -235,8 +235,16 @@ func _make_theme() -> Theme:
 	th.set_stylebox("panel", "AcceptDialog", _box(PARCHMENT, 16, GOLD, 4, 18))
 	th.set_color("font_color", "CheckButton", INK)
 	th.set_constant("v_grab_size", "VScrollBar", 0)
-	th.set_stylebox("scroll", "VScrollBar", _box(Color(0, 0, 0, 0.06), 6, Color.TRANSPARENT, 0, 2))
-	th.set_stylebox("grabber", "VScrollBar", _box(Color("b08a55"), 6, Color.TRANSPARENT, 0, 4))
+	# A wide gold scroll bar that is easy to see and to drag with a thumb.
+	var track := _box(Color(0.29, 0.15, 0.07, 0.12), 8, Color.TRANSPARENT, 0, 0)
+	track.content_margin_left = 11
+	track.content_margin_right = 11
+	th.set_stylebox("scroll", "VScrollBar", track)
+	th.set_stylebox("scroll_focus", "VScrollBar", track)
+	var grab := _box(Color("c9962f"), 8, Color("6b3d12"), 2, 0)
+	th.set_stylebox("grabber", "VScrollBar", grab)
+	th.set_stylebox("grabber_highlight", "VScrollBar", _box(Color("e0b040"), 8, Color("6b3d12"), 2, 0))
+	th.set_stylebox("grabber_pressed", "VScrollBar", _box(Color("a87a20"), 8, Color("6b3d12"), 2, 0))
 	return th
 
 
@@ -428,10 +436,12 @@ func page(root: Control, title: String, back: Variant = "map", opts := {}) -> VB
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if opts.get("scroll", true):
 		var sc := ScrollContainer.new()
+		sc.name = "PageScroll"
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		parts[1].add_child(sc)
 		sc.add_child(content)
+		TouchScroll.attach(sc)
 	else:
 		parts[1].add_child(content)
 	if opts.get("nav", true):
@@ -714,6 +724,57 @@ func culture_picture(item: Dictionary, height := 180) -> TextureRect:
 	r.custom_minimum_size = Vector2(0, height)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+
+## Round ▲ / ▼ buttons over a page's list (from [method page]): each tap glides
+## one screen up or down. They fade out at the top / bottom.
+func add_scroll_arrows(content: Control) -> Control:
+	var sc := content.get_parent() as ScrollContainer
+	if sc == null:
+		return null
+	var layer := Control.new()
+	layer.name = "ScrollArrows"
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sc.get_parent().add_child(layer)
+	var col := vbox(10)
+	# Bottom-right corner, over the wooden frame, so they never hide the text.
+	col.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	col.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	col.offset_right = 52
+	col.offset_bottom = -4
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(col)
+	var make := func(text: String, dir: int) -> Button:
+		var b := Button.new()
+		b.name = "scroll_up" if dir < 0 else "scroll_down"
+		b.text = text
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(58, 58)
+		b.add_theme_font_size_override("font_size", 24)
+		tint_button(b, Color("8a5a2b"))
+		b.tooltip_text = "Scroll up" if dir < 0 else "Scroll down"
+		b.pressed.connect(func():
+			Sound.click()
+			var bar := sc.get_v_scroll_bar()
+			var target := clampf(sc.scroll_vertical + dir * sc.size.y * 0.8, 0.0, maxf(0.0, bar.max_value - bar.page))
+			sc.create_tween().tween_property(sc, "scroll_vertical", int(target), 0.35)\
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT))
+		col.add_child(b)
+		return b
+	var up: Button = make.call("▲", -1)
+	var down: Button = make.call("▼", 1)
+	var refresh := func():
+		var bar := sc.get_v_scroll_bar()
+		var max_scroll := maxf(0.0, bar.max_value - bar.page)
+		up.modulate.a = 0.0 if sc.scroll_vertical <= 2 else 0.9
+		down.modulate.a = 0.0 if sc.scroll_vertical >= max_scroll - 2 else 0.9
+		up.disabled = up.modulate.a == 0.0
+		down.disabled = down.modulate.a == 0.0
+	sc.get_v_scroll_bar().changed.connect(refresh)
+	sc.get_v_scroll_bar().value_changed.connect(func(_v): refresh.call())
+	refresh.call_deferred()
+	return layer
 
 
 ## Card for a culture item. Locked items show how to unlock them; pass
