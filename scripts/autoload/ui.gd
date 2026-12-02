@@ -756,6 +756,9 @@ func add_scroll_arrows(content: Control) -> Control:
 		b.tooltip_text = "Scroll up" if dir < 0 else "Scroll down"
 		b.pressed.connect(func():
 			Sound.click()
+			for c in sc.get_children(true):
+				if c is TouchScroll:
+					c.stop()  # a glide from a swipe would fight the button's slide
 			var bar := sc.get_v_scroll_bar()
 			var target := clampf(sc.scroll_vertical + dir * sc.size.y * 0.8, 0.0, maxf(0.0, bar.max_value - bar.page))
 			sc.create_tween().tween_property(sc, "scroll_vertical", int(target), 0.35)\

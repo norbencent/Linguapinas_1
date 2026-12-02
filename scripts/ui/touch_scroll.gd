@@ -116,6 +116,13 @@ func _process(delta: float) -> void:
 		_stop_glide()  # reached the top or the bottom
 
 
+## Stops a glide in progress (used by the ▲ / ▼ buttons).
+func stop() -> void:
+	_stop_glide()
+	_down = false
+	_dragging = false
+
+
 func _set_scroll(value: float) -> void:
 	var bar := scroll.get_v_scroll_bar()
 	var max_scroll := maxf(0.0, bar.max_value - bar.page)

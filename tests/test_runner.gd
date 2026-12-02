@@ -732,6 +732,38 @@ func _test_new_screens() -> void:
 		func(b): return b.text == "Visayas")[0])
 	await _frames(3)
 	check(_scene_is("gallery"), "a tap still works inside the scrolling list")
+	# Every lesson (each playable language, each difficulty) scrolls by swipe and has ▲ / ▼.
+	var lessons_ok := 0
+	var lessons := 0
+	for region in DB.get_regions():
+		for lang in DB.get_languages(region.code):
+			if int(lang.playable) != 1:
+				continue
+			for d in [1, 2, 3]:
+				lessons += 1
+				Game.language_code = lang.code
+				Game.region_code = region.code
+				Game.difficulty = d
+				Game.category_code = ""
+				Game.goto("lesson")
+				await _frames(3)
+				var ls := get_tree().current_scene
+				var lsc: ScrollContainer = ls.find_child("PageScroll", true, false)
+				if _scene_is("lesson") and lsc and ls.find_child("scroll_up", true, false) and ls.find_child("scroll_down", true, false) \
+						and lsc.get_children(true).any(func(c): return c is TouchScroll):
+					lessons_ok += 1
+	check(lessons == 30 and lessons_ok == lessons, "all %d lessons have swipe scrolling and ▲ / ▼ (%d ok)" % [lessons, lessons_ok])
+	var lsc2: ScrollContainer = get_tree().current_scene.find_child("PageScroll", true, false)
+	var lmid := lsc2.get_global_rect().get_center()
+	await _swipe_touch(lmid, lmid - Vector2(0, 260))
+	check(lsc2.scroll_vertical >= 200, "finger swipe scrolls a lesson")
+	var lat := lsc2.scroll_vertical
+	await _click(get_tree().current_scene.find_child("scroll_up", true, false))
+	await get_tree().create_timer(0.5).timeout
+	check(lsc2.scroll_vertical < lat, "the ▲ button scrolls a lesson up")
+	await _click(get_tree().current_scene.find_child("scroll_down", true, false))
+	await get_tree().create_timer(0.5).timeout
+	check(lsc2.scroll_vertical > 0, "the ▼ button scrolls a lesson down")
 
 
 func _tutorial_button(name: String) -> Control:
