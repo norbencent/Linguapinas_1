@@ -9,6 +9,7 @@ func _ready() -> void:
 		return
 	var color: Color = UI.REGION_COLORS.get(lang.region_code, UI.RED)
 	var content := UI.page(self, UI.t("lesson").capitalize(), "difficulty")
+	UI.add_scroll_arrows(content)
 	content.add_child(UI.ribbon("%s · %s" % [lang.name, Game.difficulty_name()], color))
 
 	match Game.difficulty:
